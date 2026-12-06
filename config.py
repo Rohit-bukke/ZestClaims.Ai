@@ -22,6 +22,8 @@ class OllamaConfig:
 
 @dataclass(frozen=True)
 class DatabaseConfig:
+    backend: str = os.getenv("DB_BACKEND", "sqlite")
+    sqlite_path: str = os.getenv("SQLITE_DB_PATH", "sqlite.db")
     host: str = os.getenv("DB_HOST", "localhost")
     port: int = int(os.getenv("DB_PORT", "5432"))
     name: str = os.getenv("DB_NAME", "zestrcm_ai")
