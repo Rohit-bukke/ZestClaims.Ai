@@ -4,7 +4,9 @@
 **Total Estimated Timeline:** 4 Weeks (20 Working Days)  
 **Team Split:**
 - **Frontend & AI (`feature/frontend-ai`)**: Environment/Ollama, LLM integration, Text-to-SQL, SQL Validation, Answer Generation, Streamlit UI.
-- **Backend & DB (`feature/backend-db`)**: PostgreSQL schema, Synthetic Data Generation, DB Connectivity, Safe Query Execution, RCM Metrics.
+- **Backend & DB (`feature/backend-db`)**: Fast-Track SQLite (`sqlite.db` + `synthetic_claims` from Kaggle) first, then PostgreSQL migration, DB Connectivity, Safe Query Execution, RCM Metrics.
+
+> **Fast-Track Decision (2026-12-06):** To accelerate end-to-end chatbot development, we use local SQLite (`sqlite.db`, table `synthetic_claims`, 1,000 rows from Kaggle `abuthahir1998/synthetic-healthcare-claims-dataset`) first (`DB_BACKEND=sqlite`), and will migrate to PostgreSQL (`DB_BACKEND=postgres`) in a later iteration.
 
 ---
 
@@ -121,5 +123,5 @@
 | Date | Day | Branch | Member | Phase / Subtask | Status | Notes / Blockers |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-05 | Day 1 | `main` / `feature/frontend-ai` | Rohit | Repo init, branches, `PROJECT_PLAN.md`, `CONTRIBUTING.md`, Phase 1 setup | In Progress | Setting up venv & Ollama `qwen3.5:4b` |
-| | Day 2 | | | | | |
+| 2026-12-06 | Day 2 | `feature/backend-db` | Backend & DB | Fast-track SQLite migration: download Kaggle dataset, create `synthetic_claims` in `sqlite.db` | Done | 1,000 rows loaded into `sqlite.db`; CSV saved to `data/claim_data.csv` |
 | | Day 3 | | | | | |

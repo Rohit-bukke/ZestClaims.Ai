@@ -17,7 +17,8 @@ env/
 .DS_Store
 Thumbs.db
 
-# Logs & temporary data
+# Logs, temporary data & local SQLite DB
 *.log
 *.csv
 !data/sample_*.csv
+*.db
