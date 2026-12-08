@@ -1,4 +1,4 @@
-# Contributing to ZestRCM AI
+# Contributing to ZestClaims.Ai
 
 Welcome to **ZestRCM AI**! This guide defines how our two-person team collaborates in a single repository using separate feature branches while ensuring both members understand the entire end-to-end workflow.
 
