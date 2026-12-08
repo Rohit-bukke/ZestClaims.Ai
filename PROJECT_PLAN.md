@@ -124,4 +124,4 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-05 | Day 1 | `main` / `feature/frontend-ai` | Rohit | Repo init, branches, `PROJECT_PLAN.md`, `CONTRIBUTING.md`, Phase 1 setup | In Progress | Setting up venv & Ollama `qwen3.5:4b` |
 | 2026-12-06 | Day 2 | `feature/backend-db` | Backend & DB | Fast-track SQLite migration: download Kaggle dataset, create `synthetic_claims` in `sqlite.db` | Done | 1,000 rows loaded into `sqlite.db`; CSV saved to `data/claim_data.csv` |
-| | Day 3 | | | | | |
+| 2026-12-08 | Day 3 | `feature/backend-db` | Both | Phases 4–11 (SQLite fast-track): DB connection, Ollama + Text-to-SQL + retry, SQLGlot validator, RCM metrics service, Streamlit KPI & chat UI, 30 RCM benchmark tests | Done | All modules implemented and verified locally |

@@ -12,7 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from config import config
 from services.chatbot_service import ask_chatbot
-from ui.components import render_assistant_message, render_sidebar
+from ui.components import render_assistant_message, render_kpi_bar, render_sidebar
 
 logging.basicConfig(
     level=getattr(logging, config.log_level.upper(), logging.INFO),
@@ -29,6 +29,7 @@ st.title("ZestRCM AI")
 st.caption(
     "Local, open-source healthcare claims database chatbot powered by Ollama + SQLite (synthetic data only)."
 )
+render_kpi_bar()
 
 if "messages" not in st.session_state:
     st.session_state.messages = []

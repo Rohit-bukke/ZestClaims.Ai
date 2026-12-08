@@ -8,7 +8,7 @@ import pandas as pd
 
 from ai.answer_generator import generate_answer
 from ai.ollama_client import OllamaConnectionError
-from ai.sql_generator import generate_sql
+from ai.sql_generator import generate_sql, retry_sql_with_error
 from ai.sql_validator import validate_sql
 from services.query_service import execute_safe_query
 
@@ -53,27 +53,77 @@ def ask_chatbot(question: str, model: Optional[str] = None) -> ChatbotResponse:
             error=f"SQL generation failed: {exc}",
         )
 
-    # 2. Validate generated SQL with SQLGlot AST
+    # 2. Validate generated SQL with SQLGlot AST (with 1 self-correction retry on error)
     validation = validate_sql(generated_sql)
     if not validation.is_valid or not validation.validated_sql:
-        return ChatbotResponse(
-            success=False,
-            question=cleaned_question,
-            generated_sql=generated_sql,
-            error=f"SQL validation blocked query: {validation.error}",
-        )
+        try:
+            retried_sql, _ = retry_sql_with_error(
+                cleaned_question,
+                generated_sql,
+                validation.error or "Validation failed",
+                model=model,
+            )
+            retried_validation = validate_sql(retried_sql)
+            if retried_validation.is_valid and retried_validation.validated_sql:
+                generated_sql = retried_sql
+                validation = retried_validation
+            else:
+                return ChatbotResponse(
+                    success=False,
+                    question=cleaned_question,
+                    generated_sql=retried_sql,
+                    error=f"SQL validation blocked query: {retried_validation.error}",
+                )
+        except Exception:
+            return ChatbotResponse(
+                success=False,
+                question=cleaned_question,
+                generated_sql=generated_sql,
+                error=f"SQL validation blocked query: {validation.error}",
+            )
 
-    # 3. Execute read-only query against SQLite / PostgreSQL
+    # 3. Execute read-only query against SQLite / PostgreSQL (with 1 retry on DB error)
     query_result = execute_safe_query(validation.validated_sql)
     if not query_result.success or query_result.df is None:
-        return ChatbotResponse(
-            success=False,
-            question=cleaned_question,
-            generated_sql=generated_sql,
-            validated_sql=validation.validated_sql,
-            execution_time_ms=query_result.execution_time_ms,
-            error=f"Query execution failed: {query_result.error}",
-        )
+        try:
+            retried_sql, _ = retry_sql_with_error(
+                cleaned_question,
+                validation.validated_sql,
+                query_result.error or "Execution failed",
+                model=model,
+            )
+            retried_validation = validate_sql(retried_sql)
+            if retried_validation.is_valid and retried_validation.validated_sql:
+                retried_result = execute_safe_query(retried_validation.validated_sql)
+                if retried_result.success and retried_result.df is not None:
+                    generated_sql = retried_sql
+                    validation = retried_validation
+                    query_result = retried_result
+                else:
+                    return ChatbotResponse(
+                        success=False,
+                        question=cleaned_question,
+                        generated_sql=retried_sql,
+                        validated_sql=retried_validation.validated_sql,
+                        execution_time_ms=retried_result.execution_time_ms,
+                        error=f"Query execution failed: {retried_result.error}",
+                    )
+            else:
+                return ChatbotResponse(
+                    success=False,
+                    question=cleaned_question,
+                    generated_sql=retried_sql,
+                    error=f"SQL validation blocked retried query: {retried_validation.error}",
+                )
+        except Exception:
+            return ChatbotResponse(
+                success=False,
+                question=cleaned_question,
+                generated_sql=generated_sql,
+                validated_sql=validation.validated_sql,
+                execution_time_ms=query_result.execution_time_ms,
+                error=f"Query execution failed: {query_result.error}",
+            )
 
     # 4. Generate plain-English explanation from query results
     try:

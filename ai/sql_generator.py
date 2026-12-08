@@ -46,3 +46,29 @@ def generate_sql(question: str, model: str | None = None) -> Tuple[str, str]:
     cleaned_sql = clean_sql_response(raw_response)
     logger.info("Generated SQL: %s", cleaned_sql)
     return cleaned_sql, raw_response
+
+
+def retry_sql_with_error(
+    question: str,
+    failed_sql: str,
+    error_message: str,
+    model: str | None = None,
+) -> Tuple[str, str]:
+    """Ask the LLM to fix a SQL query that failed validation or execution."""
+    schema_context = get_schema_context()
+    retry_prompt = (
+        f"Database Schema:\n{schema_context}\n\n"
+        f"User Question: {question}\n\n"
+        f"Previous SQL:\n{failed_sql}\n\n"
+        f"Error:\n{error_message}\n\n"
+        "Fix the query and return ONLY a valid SQLite SELECT query:"
+    )
+    logger.info("Retrying SQL generation after error: %s", error_message)
+    raw_response = generate_chat_response(
+        system_prompt=SQL_SYSTEM_PROMPT,
+        user_prompt=retry_prompt,
+        model=model,
+    )
+    cleaned_sql = clean_sql_response(raw_response)
+    logger.info("Retried SQL: %s", cleaned_sql)
+    return cleaned_sql, raw_response
