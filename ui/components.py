@@ -8,6 +8,7 @@ from ai.ollama_client import check_ollama_health
 from config import config
 from database.connection import test_connection
 from services.chatbot_service import ChatbotResponse
+from services.metrics_service import get_rcm_summary_metrics
 
 EXAMPLE_QUESTIONS = [
     "What is the total billed amount and total paid amount?",
@@ -18,6 +19,20 @@ EXAMPLE_QUESTIONS = [
     "Show the top 10 providers by total billed amount.",
     "How many claims require follow-up by AR status?",
 ]
+
+
+def render_kpi_bar() -> None:
+    """Render top-level Healthcare RCM KPI metrics."""
+    metrics = get_rcm_summary_metrics()
+    if metrics is None:
+        return
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("Total Claims", f"{metrics.total_claims:,}")
+    c2.metric("Total Billed", f"${metrics.total_billed:,.2f}")
+    c3.metric("Total Paid", f"${metrics.total_paid:,.2f}")
+    c4.metric("Collection Rate", f"{metrics.collection_rate_pct:.2f}%")
+    c5.metric("Denial Rate", f"{metrics.denial_rate_pct:.2f}%")
 
 
 def render_sidebar() -> Optional[str]:
