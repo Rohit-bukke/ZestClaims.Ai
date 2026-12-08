@@ -1,4 +1,4 @@
-# ZestClaims AI – Open-Source Healthcare Claims Database Chatbot
+# ZestClaims.Ai – Open-Source Healthcare Claims Database Chatbot
 
 A fully local, open-source, LLM-powered healthcare claims database chatbot built for learning Text-to-SQL architecture, secure database querying, and local AI integration.
 

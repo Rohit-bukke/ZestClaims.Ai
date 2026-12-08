@@ -1,4 +1,4 @@
-# Contributing to ZestRCM AI
+# Contributing to ZestClaims.Ai
 
 Welcome to **ZestRCM AI**! This guide defines how our two-person team collaborates in a single repository using separate feature branches while ensuring both members understand the entire end-to-end workflow.
 
@@ -11,8 +11,8 @@ We maintain **one shared repository** (`https://github.com/Rohit-bukke/Project_Z
 | Branch | Purpose | Owner |
 | :--- | :--- | :--- |
 | `main` | Stable integration branch. Only tested, reviewed code is merged here. | Both (via PR) |
-| `feature/frontend-ai` | Frontend (Streamlit UI) & AI Integration (Ollama, Prompts, SQLGen, SQLValidator, AnswerGen) | **Rohit** (Frontend & AI) |
-| `feature/backend-db` | Backend Services & Database (PostgreSQL schema, Faker seeding, DB connection, Query & Metrics services) | **Teammate** (Backend & DB) |
+| `feature/frontend-ai` | Frontend (Streamlit UI) & AI Integration (Ollama, Prompts, SQLGen, SQLValidator, AnswerGen) | **Frontend** (Frontend & AI) |
+| `feature/backend-db` | Backend Services & Database (PostgreSQL schema, Faker seeding, DB connection, Query & Metrics services) | **Backend** (Backend & DB) |
 
 ### Daily Git Workflow
 
