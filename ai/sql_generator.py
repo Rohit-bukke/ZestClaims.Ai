@@ -24,6 +24,9 @@ def clean_sql_response(raw_text: str) -> str:
     if fence_match:
         text = fence_match.group(1).strip()
 
+    # Remove accidental semicolon before LIMIT (e.g. "... FROM synthetic_claims; LIMIT 100")
+    text = re.sub(r";\s*(LIMIT\b)", r" \1", text, flags=re.IGNORECASE)
+
     # Drop trailing semicolon for clean AST validation & wrapping
     return text.rstrip(";").strip()
 
