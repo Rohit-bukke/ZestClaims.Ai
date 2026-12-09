@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
+from config import config
 from services.query_service import execute_safe_query
 
 
@@ -21,27 +22,52 @@ class RcmSummaryMetrics:
 
 
 def get_rcm_summary_metrics() -> Optional[RcmSummaryMetrics]:
-    """Compute canonical RCM KPIs directly from synthetic_claims."""
-    sql = """
-    SELECT
-        COUNT(*) AS total_claims,
-        ROUND(COALESCE(SUM(billed_amount), 0), 2) AS total_billed,
-        ROUND(COALESCE(SUM(allowed_amount), 0), 2) AS total_allowed,
-        ROUND(COALESCE(SUM(paid_amount), 0), 2) AS total_paid,
-        SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END) AS denied_claims,
-        ROUND(
-            100.0 * SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END)
-            / NULLIF(COUNT(*), 0),
-            2
-        ) AS denial_rate_pct,
-        ROUND(
-            100.0 * COALESCE(SUM(paid_amount), 0)
-            / NULLIF(COALESCE(SUM(billed_amount), 0), 0),
-            2
-        ) AS collection_rate_pct,
-        ROUND(COALESCE(SUM(billed_amount - paid_amount), 0), 2) AS revenue_gap
-    FROM synthetic_claims
-    """
+    """Compute canonical RCM KPIs directly from the active database backend."""
+    if config.database.backend.lower() == "postgres":
+        sql = """
+        SELECT
+            (SELECT COUNT(*) FROM claims) AS total_claims,
+            (SELECT ROUND(COALESCE(SUM(claim_amount), 0), 2) FROM claims) AS total_billed,
+            (SELECT ROUND(COALESCE(SUM(claim_amount), 0), 2) FROM claims) AS total_allowed,
+            (SELECT ROUND(COALESCE(SUM(paid_amount), 0), 2) FROM payments) AS total_paid,
+            (SELECT COUNT(DISTINCT claim_id) FROM denials) AS denied_claims,
+            ROUND(
+                100.0 * (SELECT COUNT(DISTINCT claim_id) FROM denials)
+                / NULLIF((SELECT COUNT(*) FROM claims), 0),
+                2
+            ) AS denial_rate_pct,
+            ROUND(
+                100.0 * (SELECT COALESCE(SUM(paid_amount), 0) FROM payments)
+                / NULLIF((SELECT COALESCE(SUM(claim_amount), 0) FROM claims), 0),
+                2
+            ) AS collection_rate_pct,
+            ROUND(
+                (SELECT COALESCE(SUM(claim_amount), 0) FROM claims)
+                - (SELECT COALESCE(SUM(paid_amount), 0) FROM payments),
+                2
+            ) AS revenue_gap
+        """
+    else:
+        sql = """
+        SELECT
+            COUNT(*) AS total_claims,
+            ROUND(COALESCE(SUM(billed_amount), 0), 2) AS total_billed,
+            ROUND(COALESCE(SUM(allowed_amount), 0), 2) AS total_allowed,
+            ROUND(COALESCE(SUM(paid_amount), 0), 2) AS total_paid,
+            SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END) AS denied_claims,
+            ROUND(
+                100.0 * SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END)
+                / NULLIF(COUNT(*), 0),
+                2
+            ) AS denial_rate_pct,
+            ROUND(
+                100.0 * COALESCE(SUM(paid_amount), 0)
+                / NULLIF(COALESCE(SUM(billed_amount), 0), 0),
+                2
+            ) AS collection_rate_pct,
+            ROUND(COALESCE(SUM(billed_amount - paid_amount), 0), 2) AS revenue_gap
+        FROM synthetic_claims
+        """
     res = execute_safe_query(sql)
     if not res.success or res.df is None or res.df.empty:
         return None

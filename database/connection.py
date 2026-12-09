@@ -60,6 +60,24 @@ def get_readonly_engine() -> Engine:
     raise ValueError(f"Unsupported DB_BACKEND: {config.database.backend}")
 
 
+def get_admin_engine() -> Engine:
+    """Create an admin SQLAlchemy Engine for schema setup and data seeding."""
+    backend = config.database.backend.lower()
+    if backend == "sqlite":
+        db_path = get_sqlite_db_path()
+        return create_engine(f"sqlite:///{db_path.as_posix()}", future=True)
+
+    if backend == "postgres":
+        db = config.database
+        url = (
+            f"postgresql+psycopg://{db.admin_user}:{db.admin_password}"
+            f"@{db.host}:{db.port}/{db.name}"
+        )
+        return create_engine(url, pool_pre_ping=True, future=True)
+
+    raise ValueError(f"Unsupported DB_BACKEND: {config.database.backend}")
+
+
 def test_connection() -> Tuple[bool, str]:
     """Check whether the configured database is reachable and readable."""
     try:

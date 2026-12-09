@@ -16,7 +16,7 @@ load_dotenv()
 @dataclass(frozen=True)
 class OllamaConfig:
     host: str = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    model: str = os.getenv("OLLAMA_MODEL", "qwen3.5:4b")
+    model: str = os.getenv("OLLAMA_MODEL", "LiquidAI/lfm2.5-1.2b-instruct:latest")
     temperature: float = float(os.getenv("OLLAMA_TEMPERATURE", "0.1"))
 
 
