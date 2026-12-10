@@ -12,6 +12,16 @@ from config import config
 logger = logging.getLogger(__name__)
 
 ALLOWED_TABLES_SQLITE: Set[str] = {"synthetic_claims"}
+ALLOWED_TABLES_POSTGRES: Set[str] = {
+    "patients",
+    "providers",
+    "payers",
+    "claims",
+    "claim_lines",
+    "payments",
+    "denials",
+    "adjustments",
+}
 FORBIDDEN_SYSTEM_TABLES: Set[str] = {
     "sqlite_master",
     "sqlite_schema",
@@ -98,7 +108,12 @@ def validate_sql(sql: str, max_rows: Optional[int] = None) -> ValidationResult:
 
     # Check table references and block system catalogs
     cte_names = _collect_cte_names(tree)
-    allowed_tables = ALLOWED_TABLES_SQLITE | cte_names
+    base_allowed = (
+        ALLOWED_TABLES_SQLITE
+        if config.database.backend.lower() == "sqlite"
+        else ALLOWED_TABLES_POSTGRES
+    )
+    allowed_tables = base_allowed | cte_names
 
     for table in tree.find_all(exp.Table):
         table_name = (table.name or "").lower()
@@ -115,10 +130,10 @@ def validate_sql(sql: str, max_rows: Optional[int] = None) -> ValidationResult:
                 error=f"Access to system catalog '{table.sql(dialect=dialect)}' is forbidden.",
             )
 
-        if config.database.backend.lower() == "sqlite" and table_name not in allowed_tables:
+        if table_name not in allowed_tables:
             return ValidationResult(
                 is_valid=False,
-                error=f"Unauthorized table '{table.name}'. Allowed: synthetic_claims.",
+                error=f"Unauthorized table '{table.name}'.",
             )
 
     # Enforce row limit on the outer query

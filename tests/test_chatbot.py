@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
+from ai.answer_generator import format_exact_db_numbers
 from ai.sql_validator import validate_sql
 from services.chatbot_service import ask_chatbot
 from services.metrics_service import get_rcm_summary_metrics
@@ -91,3 +92,14 @@ def test_chatbot_retries_and_succeeds_after_invalid_sql():
         assert res.success is True
         assert res.row_count == 1
         assert "1,000" in res.answer
+
+
+def test_format_exact_db_numbers_matches_query_results():
+    res = execute_safe_query(
+        "SELECT ROUND(SUM(billed_amount), 2) AS total_billed_amount, "
+        "ROUND(SUM(paid_amount), 2) AS total_paid_amount FROM synthetic_claims"
+    )
+    assert res.success and res.df is not None
+    formatted = format_exact_db_numbers(res.df)
+    assert "$297,191.00" in formatted
+    assert "$200,754.00" in formatted

@@ -26,8 +26,25 @@ Columns:
 """.strip()
 
 
+POSTGRES_SCHEMA_CONTEXT = """
+Database Dialect: PostgreSQL
+Tables (8 normalized healthcare RCM tables):
+1. patients(patient_id PK, age, gender, state, zip_code)
+2. providers(provider_id PK, provider_name, npi, specialty, state)
+3. payers(payer_id PK, payer_name, payer_type)
+4. claims(claim_id PK, patient_id FK->patients, provider_id FK->providers, payer_id FK->payers, claim_date, service_date, claim_amount, claim_status)
+   - claim_status values: 'Paid', 'Partially Paid', 'Denied', 'Submitted'
+5. claim_lines(line_id PK, claim_id FK->claims, cpt_code, diagnosis_code, billed_amount, units)
+6. payments(payment_id PK, claim_id FK->claims, payment_date, paid_amount)
+7. denials(denial_id PK, claim_id FK->claims, denial_code, denial_reason, denial_date)
+8. adjustments(adjustment_id PK, claim_id FK->claims, adjustment_code, adjustment_amount)
+
+IMPORTANT JOIN RULE: Avoid double-counting claims.claim_amount when joining one-to-many child tables (claim_lines, payments, denials, adjustments); aggregate child tables first or use COUNT(DISTINCT claims.claim_id).
+""".strip()
+
+
 def get_schema_context() -> str:
     """Return the active database schema description for the LLM."""
-    if config.database.backend.lower() == "sqlite":
-        return SQLITE_SCHEMA_CONTEXT
+    if config.database.backend.lower() == "postgres":
+        return POSTGRES_SCHEMA_CONTEXT
     return SQLITE_SCHEMA_CONTEXT

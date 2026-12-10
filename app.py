@@ -1,4 +1,4 @@
-"""ZestRCM AI — Local Healthcare Claims Database Chatbot (Streamlit App)."""
+"""ZestClaims AI — Enterprise Healthcare RCM Analytics & Local AI Platform."""
 
 import logging
 import sys
@@ -12,7 +12,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from config import config
 from services.chatbot_service import ask_chatbot
-from ui.components import render_assistant_message, render_kpi_bar, render_sidebar
+from ui.components import render_assistant_message, render_sidebar, render_topbar
+from ui.dashboard import render_dashboard
+from ui.styles import inject_theme_css
 
 logging.basicConfig(
     level=getattr(logging, config.log_level.upper(), logging.INFO),
@@ -20,40 +22,47 @@ logging.basicConfig(
 )
 
 st.set_page_config(
-    page_title="ZestRCM AI",
+    page_title="ZestClaims AI — Healthcare RCM Analytics",
     page_icon="🏥",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.title("ZestRCM AI")
-st.caption(
-    "Local, open-source healthcare claims database chatbot powered by Ollama + SQLite (synthetic data only)."
-)
-render_kpi_bar()
-
+if "dark_mode" not in st.session_state:
+    st.session_state.dark_mode = False
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-selected_example = render_sidebar()
+inject_theme_css(dark_mode=st.session_state.dark_mode)
+active_page, selected_example = render_sidebar()
+render_topbar(active_page)
 
-for idx, msg in enumerate(st.session_state.messages):
-    with st.chat_message(msg["role"]):
-        if msg["role"] == "user":
-            st.markdown(msg["content"])
-        else:
-            render_assistant_message(msg, idx)
+if active_page == "Overview Dashboard":
+    render_dashboard()
+else:
+    if not st.session_state.messages and not selected_example:
+        st.info(
+            "Ask any natural-language question about claims, denials, payers, or monthly trends—or pick a Quick RCM Prompt from the sidebar."
+        )
 
-user_prompt = st.chat_input("Ask a question about healthcare claims...")
-active_question = selected_example or user_prompt
+    for idx, msg in enumerate(st.session_state.messages):
+        with st.chat_message(msg["role"]):
+            if msg["role"] == "user":
+                st.markdown(msg["content"])
+            else:
+                render_assistant_message(msg, idx)
 
-if active_question:
-    st.session_state.messages.append({"role": "user", "content": active_question})
-    with st.chat_message("user"):
-        st.markdown(active_question)
+    user_prompt = st.chat_input("Ask ZestClaims AI about revenue, denials, payers, or trends...")
+    active_question = selected_example or user_prompt
 
-    with st.chat_message("assistant"):
-        with st.spinner("Generating SQL, validating, and querying claims..."):
-            response = ask_chatbot(active_question)
-        assistant_msg = {"role": "assistant", "response": response}
-        st.session_state.messages.append(assistant_msg)
-        render_assistant_message(assistant_msg, len(st.session_state.messages) - 1)
+    if active_question:
+        st.session_state.messages.append({"role": "user", "content": active_question})
+        with st.chat_message("user"):
+            st.markdown(active_question)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Generating SQL, validating AST, and querying database..."):
+                response = ask_chatbot(active_question)
+            assistant_msg = {"role": "assistant", "response": response}
+            st.session_state.messages.append(assistant_msg)
+            render_assistant_message(assistant_msg, len(st.session_state.messages) - 1)

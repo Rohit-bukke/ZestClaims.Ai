@@ -31,7 +31,7 @@ Display Answer + Generated SQL + Result Table + CSV Export
 ## Technology Stack
 
 - **Language:** Python 3.12+
-- **Local LLM Runtime:** Ollama (`qwen3.5:4b` default, configurable via `.env`)
+- **Local LLM Runtime:** Ollama (`LiquidAI/lfm2.5-1.2b-instruct:latest` default for fast laptop inference; configurable via `OLLAMA_MODEL` in `.env`)
 - **Database (Active Fast-Track):** SQLite (`sqlite.db`, table `synthetic_claims` from Kaggle)
 - **Database (Planned Migration):** PostgreSQL (`zestrcm_ai` via SQLAlchemy + `psycopg`)
 - **SQL Validation:** SQLGlot
@@ -66,7 +66,7 @@ Default fast-track `.env` settings:
 
 ```ini
 OLLAMA_HOST=http://localhost:11434
-OLLAMA_MODEL=qwen3.5:4b
+OLLAMA_MODEL=LiquidAI/lfm2.5-1.2b-instruct:latest
 OLLAMA_TEMPERATURE=0.1
 
 DB_BACKEND=sqlite
@@ -86,9 +86,11 @@ ollama serve
 In another terminal, pull the configured model:
 
 ```powershell
-ollama pull qwen3.5:4b
+ollama pull LiquidAI/lfm2.5-1.2b-instruct:latest
 ollama list
 ```
+
+*(Optional: you can swap `OLLAMA_MODEL` in `.env` to `qwen3.5:4b` or any other Ollama model anytime.)*
 
 ### 4. Load the Synthetic Claims Database (Terminal 2)
 
@@ -109,7 +111,7 @@ streamlit run app.py
 
 Open the URL printed by Streamlit (usually `http://localhost:8501`) and check the sidebar for:
 - **DB:** `SQLite connected (1,000 claims)`
-- **LLM:** `Ollama ready (qwen3.5:4b)`
+- **LLM:** `Ollama ready (LiquidAI/lfm2.5-1.2b-instruct:latest)`
 
 ---
 
