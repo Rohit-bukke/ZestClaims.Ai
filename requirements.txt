@@ -14,8 +14,10 @@ faker>=25.0.0
 pandas>=2.2.0
 kagglehub>=1.0.0
 
-# Frontend UI (used in Phases 9-10)
+# Frontend UI & Backend API (used in Phases 9-10+)
 streamlit>=1.35.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
 
 # Testing (used in Phases 4, 7, 11)
 pytest>=8.2.0

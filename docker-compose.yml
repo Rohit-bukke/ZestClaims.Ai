@@ -1,7 +1,62 @@
 services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: zestclaims_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - zestclaims_ollama:/root/.ollama
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zestclaims_app
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-LiquidAI/lfm2.5-1.2b-instruct:latest}
+      OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0.1}
+      DB_BACKEND: ${DB_BACKEND:-sqlite}
+      SQLITE_DB_PATH: ${SQLITE_DB_PATH:-data/sqlite.db}
+      QUERY_TIMEOUT_SECONDS: ${QUERY_TIMEOUT_SECONDS:-10}
+      MAX_RESULT_ROWS: ${MAX_RESULT_ROWS:-100}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zestclaims_api
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    command: ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-LiquidAI/lfm2.5-1.2b-instruct:latest}
+      OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0.1}
+      DB_BACKEND: ${DB_BACKEND:-sqlite}
+      SQLITE_DB_PATH: ${SQLITE_DB_PATH:-data/sqlite.db}
+      QUERY_TIMEOUT_SECONDS: ${QUERY_TIMEOUT_SECONDS:-10}
+      MAX_RESULT_ROWS: ${MAX_RESULT_ROWS:-100}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+
   postgres:
     image: postgres:16-alpine
     container_name: zestrcm_postgres
+    profiles: ["postgres"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_ADMIN_USER:-postgres}
@@ -18,4 +73,5 @@ services:
       retries: 5
 
 volumes:
+  zestclaims_ollama:
   zestrcm_pgdata:

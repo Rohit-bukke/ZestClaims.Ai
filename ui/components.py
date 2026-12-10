@@ -1,6 +1,6 @@
-"""Reusable Streamlit UI components for ZestRCM AI."""
+"""Reusable enterprise UI components for ZestClaims AI."""
 
-from typing import Optional
+from typing import Optional, Tuple
 
 import streamlit as st
 
@@ -8,7 +8,6 @@ from ai.ollama_client import check_ollama_health
 from config import config
 from database.connection import test_connection
 from services.chatbot_service import ChatbotResponse
-from services.metrics_service import get_rcm_summary_metrics
 
 EXAMPLE_QUESTIONS = [
     "What is the total billed amount and total paid amount?",
@@ -17,31 +16,58 @@ EXAMPLE_QUESTIONS = [
     "Which reason codes occur most frequently for denied claims?",
     "Show monthly claim volume and total paid amount trends.",
     "Show the top 10 providers by total billed amount.",
-    "How many claims require follow-up by AR status?",
 ]
 
 
-def render_kpi_bar() -> None:
-    """Render top-level Healthcare RCM KPI metrics."""
-    metrics = get_rcm_summary_metrics()
-    if metrics is None:
-        return
+def render_topbar(active_page: str) -> None:
+    """Render glassmorphic top navigation bar with live status & theme toggle."""
+    col_brand, col_ctrl = st.columns([4, 1])
+    with col_brand:
+        st.markdown(
+            f"""
+            <div class="zc-topbar">
+                <div>
+                    <div class="zc-brand-title">ZestClaims AI <span style="color:#2563EB;font-weight:500;">/ {active_page}</span></div>
+                    <div class="zc-brand-sub">Enterprise Healthcare Revenue Cycle Analytics &amp; Local Text-to-SQL</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <span class="zc-pill"><span class="zc-dot-green"></span>{config.database.backend.upper()}</span>
+                    <span class="zc-pill"><span class="zc-dot-blue"></span>{config.ollama.model}</span>
+                    <span class="zc-pill">RCM Admin</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with col_ctrl:
+        st.toggle("Dark Mode", key="dark_mode", help="Switch between Light and Slate Dark workspace")
 
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Total Claims", f"{metrics.total_claims:,}")
-    c2.metric("Total Billed", f"${metrics.total_billed:,.2f}")
-    c3.metric("Total Paid", f"${metrics.total_paid:,.2f}")
-    c4.metric("Collection Rate", f"{metrics.collection_rate_pct:.2f}%")
-    c5.metric("Denial Rate", f"{metrics.denial_rate_pct:.2f}%")
 
-
-def render_sidebar() -> Optional[str]:
-    """Render sidebar status indicators, example questions, and controls."""
+def render_sidebar() -> Tuple[str, Optional[str]]:
+    """Render deep navy sidebar with navigation, system health, and quick prompts."""
     selected_example: Optional[str] = None
 
     with st.sidebar:
-        st.header("System Status")
+        st.markdown(
+            """
+            <div style="padding: 0.25rem 0 1rem 0;">
+                <div style="font-size:1.15rem;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">
+                    ZestClaims<span style="color:#0D9488;">.AI</span>
+                </div>
+                <div style="font-size:0.75rem;color:#94A3B8;">Healthcare RCM Intelligence</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
+        page = st.radio(
+            "Navigation",
+            options=["Overview Dashboard", "AI Claims Assistant"],
+            label_visibility="collapsed",
+        )
+
+        st.divider()
+        st.caption("SYSTEM HEALTH")
         db_ok, db_msg = test_connection()
         if db_ok:
             st.success(f"DB: {db_msg}")
@@ -54,26 +80,23 @@ def render_sidebar() -> Optional[str]:
         else:
             st.warning(f"LLM: {llm_msg}")
 
-        st.caption(
-            f"Backend: `{config.database.backend}` | Model: `{config.ollama.model}`"
-        )
+        if page == "AI Claims Assistant":
+            st.divider()
+            st.caption("QUICK RCM PROMPTS")
+            for idx, question in enumerate(EXAMPLE_QUESTIONS):
+                if st.button(question, key=f"example_{idx}", use_container_width=True):
+                    selected_example = question
 
-        st.divider()
-        st.subheader("Example Questions")
-        for idx, question in enumerate(EXAMPLE_QUESTIONS):
-            if st.button(question, key=f"example_{idx}", use_container_width=True):
-                selected_example = question
+            st.divider()
+            if st.button("Clear Conversation", use_container_width=True):
+                st.session_state.messages = []
+                st.rerun()
 
-        st.divider()
-        if st.button("Clear Conversation", use_container_width=True):
-            st.session_state.messages = []
-            st.rerun()
-
-    return selected_example
+    return page, selected_example
 
 
 def render_assistant_message(msg: dict, msg_index: int) -> None:
-    """Render an assistant chat message with SQL, result table, and CSV export."""
+    """Render an assistant chat message clearly separating DB numbers from AI text."""
     response: Optional[ChatbotResponse] = msg.get("response")
     if response is None:
         st.markdown(msg.get("content", ""))
@@ -86,11 +109,21 @@ def render_assistant_message(msg: dict, msg_index: int) -> None:
                 st.code(response.generated_sql, language="sql")
         return
 
-    st.markdown(response.answer)
+    # Clearly distinguish Verified DB Numbers vs AI Explanation
+    answer_text = response.answer or ""
+    if "**Verified Database Numbers:**" in answer_text:
+        parts = answer_text.split("\n\n", 1)
+        st.markdown('<span class="zc-badge-db">Verified Database Results</span>', unsafe_allow_html=True)
+        st.markdown(parts[0])
+        if len(parts) > 1 and parts[1].strip():
+            st.markdown('<span class="zc-badge-ai">AI Explanation</span>', unsafe_allow_html=True)
+            st.markdown(parts[1])
+    else:
+        st.markdown('<span class="zc-badge-ai">AI Explanation</span>', unsafe_allow_html=True)
+        st.markdown(answer_text)
 
     st.caption(
-        f"Status: Executed | Rows: {response.row_count} | "
-        f"Time: {response.execution_time_ms:.1f} ms"
+        f"Executed in {response.execution_time_ms:.1f} ms • {response.row_count} row(s) returned"
     )
 
     if response.validated_sql:
@@ -98,12 +131,12 @@ def render_assistant_message(msg: dict, msg_index: int) -> None:
             st.code(response.validated_sql, language="sql")
 
     if response.df is not None and not response.df.empty:
-        st.dataframe(response.df, use_container_width=True)
+        st.dataframe(response.df, use_container_width=True, hide_index=True)
         csv_bytes = response.df.to_csv(index=False).encode("utf-8")
         st.download_button(
-            label="Download Results as CSV",
+            label="Export Results as CSV",
             data=csv_bytes,
-            file_name=f"zestrcm_query_{msg_index}.csv",
+            file_name=f"zestclaims_query_{msg_index}.csv",
             mime="text/csv",
             key=f"csv_download_{msg_index}",
         )
