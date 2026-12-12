@@ -3,7 +3,7 @@
 import logging
 import time
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 import pandas as pd
 from sqlalchemy import text
@@ -25,7 +25,9 @@ class QueryResult:
     error: Optional[str] = None
 
 
-def execute_safe_query(sql: str) -> QueryResult:
+def execute_safe_query(
+    sql: str, params: Optional[dict[str, Any]] = None
+) -> QueryResult:
     """Execute a validated SELECT query against the read-only database engine."""
     start = time.perf_counter()
     try:
@@ -35,7 +37,7 @@ def execute_safe_query(sql: str) -> QueryResult:
                 timeout_ms = config.safety.query_timeout_seconds * 1000
                 conn.execute(text(f"SET LOCAL statement_timeout = {timeout_ms}"))
 
-            result = conn.execute(text(sql))
+            result = conn.execute(text(sql), params or {})
             columns = list(result.keys())
             rows = result.fetchmany(config.safety.max_result_rows)
             df = pd.DataFrame(rows, columns=columns)

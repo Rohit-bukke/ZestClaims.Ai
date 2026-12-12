@@ -19,9 +19,26 @@ EXAMPLE_QUESTIONS = [
 ]
 
 
+@st.cache_data(ttl=30, show_spinner=False)
+def _cached_db_health() -> Tuple[bool, str]:
+    """Cache database health check for 30s to keep UI interactions responsive."""
+    return test_connection()
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _cached_llm_health() -> Tuple[bool, str]:
+    """Cache Ollama health check for 30s to avoid blocking UI reruns."""
+    return check_ollama_health()
+
+
 def render_topbar(active_page: str) -> None:
     """Render glassmorphic top navigation bar with live status & theme toggle."""
-    col_brand, col_ctrl = st.columns([4, 1])
+    db_ok, _ = _cached_db_health()
+    llm_ok, _ = _cached_llm_health()
+    db_dot = "zc-dot-green" if db_ok else "zc-dot-red"
+    llm_dot = "zc-dot-blue" if llm_ok else "zc-dot-amber"
+
+    col_brand, col_ctrl = st.columns([5, 1], vertical_alignment="center")
     with col_brand:
         st.markdown(
             f"""
@@ -30,9 +47,9 @@ def render_topbar(active_page: str) -> None:
                     <div class="zc-brand-title">ZestClaims AI <span style="color:#2563EB;font-weight:500;">/ {active_page}</span></div>
                     <div class="zc-brand-sub">Enterprise Healthcare Revenue Cycle Analytics &amp; Local Text-to-SQL</div>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <span class="zc-pill"><span class="zc-dot-green"></span>{config.database.backend.upper()}</span>
-                    <span class="zc-pill"><span class="zc-dot-blue"></span>{config.ollama.model}</span>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <span class="zc-pill"><span class="{db_dot}"></span>{config.database.backend.upper()}</span>
+                    <span class="zc-pill"><span class="{llm_dot}"></span>{config.ollama.model}</span>
                     <span class="zc-pill">RCM Admin</span>
                 </div>
             </div>
@@ -68,13 +85,13 @@ def render_sidebar() -> Tuple[str, Optional[str]]:
 
         st.divider()
         st.caption("SYSTEM HEALTH")
-        db_ok, db_msg = test_connection()
+        db_ok, db_msg = _cached_db_health()
         if db_ok:
             st.success(f"DB: {db_msg}")
         else:
             st.error(f"DB: {db_msg}")
 
-        llm_ok, llm_msg = check_ollama_health()
+        llm_ok, llm_msg = _cached_llm_health()
         if llm_ok:
             st.success(f"LLM: {llm_msg}")
         else:
@@ -93,6 +110,30 @@ def render_sidebar() -> Tuple[str, Optional[str]]:
                 st.rerun()
 
     return page, selected_example
+
+
+def render_assistant_welcome() -> Optional[str]:
+    """Render an interactive welcome card with clickable RCM prompts when chat is empty."""
+    st.markdown(
+        """
+        <div class="zc-welcome-hero">
+            <div class="zc-welcome-title">AI Claims Assistant</div>
+            <div class="zc-welcome-sub">
+                Ask natural-language questions about claims, denials, payers, providers, or monthly trends.
+                Every answer is backed by AST-validated read-only SQL against your database.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.caption("SUGGESTED RCM QUESTIONS")
+    clicked_prompt: Optional[str] = None
+    cols = st.columns(2)
+    for idx, question in enumerate(EXAMPLE_QUESTIONS):
+        with cols[idx % 2]:
+            if st.button(question, key=f"welcome_example_{idx}", use_container_width=True):
+                clicked_prompt = question
+    return clicked_prompt
 
 
 def render_assistant_message(msg: dict, msg_index: int) -> None:
@@ -131,7 +172,11 @@ def render_assistant_message(msg: dict, msg_index: int) -> None:
             st.code(response.validated_sql, language="sql")
 
     if response.df is not None and not response.df.empty:
-        st.dataframe(response.df, use_container_width=True, hide_index=True)
+        if st.session_state.get("dark_mode", False):
+            html_table = response.df.to_html(index=False, classes="zc-table", border=0)
+            st.markdown(f'<div class="zc-table-wrap">{html_table}</div>', unsafe_allow_html=True)
+        else:
+            st.dataframe(response.df, use_container_width=True, hide_index=True)
         csv_bytes = response.df.to_csv(index=False).encode("utf-8")
         st.download_button(
             label="Export Results as CSV",
