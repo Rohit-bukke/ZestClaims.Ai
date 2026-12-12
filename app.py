@@ -12,7 +12,12 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from config import config
 from services.chatbot_service import ask_chatbot
-from ui.components import render_assistant_message, render_sidebar, render_topbar
+from ui.components import (
+    render_assistant_message,
+    render_assistant_welcome,
+    render_sidebar,
+    render_topbar,
+)
 from ui.dashboard import render_dashboard
 from ui.styles import inject_theme_css
 
@@ -40,10 +45,9 @@ render_topbar(active_page)
 if active_page == "Overview Dashboard":
     render_dashboard()
 else:
+    welcome_example = None
     if not st.session_state.messages and not selected_example:
-        st.info(
-            "Ask any natural-language question about claims, denials, payers, or monthly trends—or pick a Quick RCM Prompt from the sidebar."
-        )
+        welcome_example = render_assistant_welcome()
 
     for idx, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"]):
@@ -53,7 +57,7 @@ else:
                 render_assistant_message(msg, idx)
 
     user_prompt = st.chat_input("Ask ZestClaims AI about revenue, denials, payers, or trends...")
-    active_question = selected_example or user_prompt
+    active_question = selected_example or welcome_example or user_prompt
 
     if active_question:
         st.session_state.messages.append({"role": "user", "content": active_question})
