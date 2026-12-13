@@ -220,6 +220,8 @@ def get_monthly_trends(
     SELECT
         strftime('%Y-%m', date_of_service) AS month,
         COUNT(*) AS claim_count,
+        SUM(CASE WHEN outcome = 'Paid' THEN 1 ELSE 0 END) AS paid_count,
+        SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END) AS denied_count,
         ROUND(SUM(billed_amount), 2) AS total_billed,
         ROUND(SUM(paid_amount), 2) AS total_paid
     FROM synthetic_claims
@@ -231,13 +233,44 @@ def get_monthly_trends(
     return res.df if res.success and res.df is not None else pd.DataFrame()
 
 
+def get_weekly_trends(
+    insurance_types: Optional[Sequence[str]] = None,
+    claim_statuses: Optional[Sequence[str]] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> pd.DataFrame:
+    """Return weekly telemetry trends for HUD sparklines and revenue curve."""
+    where_sql, params = _build_sqlite_filters(
+        insurance_types=insurance_types,
+        claim_statuses=claim_statuses,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    sql = f"""
+    SELECT
+        strftime('%Y-W%W', date_of_service) AS period,
+        MIN(date_of_service) AS period_start,
+        COUNT(*) AS claim_count,
+        SUM(CASE WHEN outcome = 'Paid' THEN 1 ELSE 0 END) AS paid_count,
+        SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END) AS denied_count,
+        ROUND(SUM(billed_amount), 2) AS total_billed,
+        ROUND(SUM(paid_amount), 2) AS total_paid
+    FROM synthetic_claims
+    {where_sql}
+    GROUP BY period
+    ORDER BY period ASC
+    """
+    res = execute_safe_query(sql, params=params)
+    return res.df if res.success and res.df is not None else pd.DataFrame()
+
+
 def get_insurance_breakdown(
     insurance_types: Optional[Sequence[str]] = None,
     claim_statuses: Optional[Sequence[str]] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
 ) -> pd.DataFrame:
-    """Return claim volume, financials, and denial rate by insurance type."""
+    """Return claim volume, financials, collection rate, and denial rate by insurance type."""
     where_sql, params = _build_sqlite_filters(
         insurance_types=insurance_types,
         claim_statuses=claim_statuses,
@@ -250,6 +283,7 @@ def get_insurance_breakdown(
         COUNT(*) AS claim_count,
         ROUND(SUM(billed_amount), 2) AS total_billed,
         ROUND(SUM(paid_amount), 2) AS total_paid,
+        ROUND(100.0 * COALESCE(SUM(paid_amount), 0) / NULLIF(SUM(billed_amount), 0), 2) AS collection_rate_pct,
         ROUND(100.0 * SUM(CASE WHEN outcome = 'Denied' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) AS denial_rate_pct
     FROM synthetic_claims
     {where_sql}
@@ -279,6 +313,34 @@ def get_claim_status_breakdown(
     {where_sql}
     GROUP BY claim_status
     ORDER BY claim_count DESC
+    """
+    res = execute_safe_query(sql, params=params)
+    return res.df if res.success and res.df is not None else pd.DataFrame()
+
+
+def get_ar_status_breakdown(
+    insurance_types: Optional[Sequence[str]] = None,
+    claim_statuses: Optional[Sequence[str]] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> pd.DataFrame:
+    """Return Accounts Receivable status breakdown with unpaid exposure and follow-up counts."""
+    where_sql, params = _build_sqlite_filters(
+        insurance_types=insurance_types,
+        claim_statuses=claim_statuses,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    sql = f"""
+    SELECT
+        ar_status,
+        COUNT(*) AS claim_count,
+        SUM(CASE WHEN LOWER(follow_up_required) = 'yes' THEN 1 ELSE 0 END) AS follow_up_count,
+        ROUND(COALESCE(SUM(billed_amount - paid_amount), 0), 2) AS unpaid_exposure
+    FROM synthetic_claims
+    {where_sql}
+    GROUP BY ar_status
+    ORDER BY unpaid_exposure DESC
     """
     res = execute_safe_query(sql, params=params)
     return res.df if res.success and res.df is not None else pd.DataFrame()
