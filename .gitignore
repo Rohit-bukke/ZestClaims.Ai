@@ -22,3 +22,7 @@ Thumbs.db
 *.csv
 !data/sample_*.csv
 *.db
+
+# Frontend (React / Vite)
+frontend/node_modules/
+frontend/dist/
