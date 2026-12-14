@@ -1,5 +1,6 @@
 """FastAPI backend wrapper for ZestClaims AI (provides Swagger UI at /docs)."""
 
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
