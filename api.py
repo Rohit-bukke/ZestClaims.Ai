@@ -1,10 +1,12 @@
 """FastAPI backend wrapper for ZestClaims AI (provides Swagger UI at /docs)."""
 
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -27,6 +29,23 @@ app = FastAPI(
     title="ZestClaims AI API",
     description="Local Healthcare RCM Analytics & Text-to-SQL Backend API",
     version="1.0.0",
+)
+
+_cors_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
