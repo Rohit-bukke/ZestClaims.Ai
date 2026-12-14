@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -19,34 +19,60 @@ from config import config
 from database.connection import test_connection
 from services.chatbot_service import ask_chatbot
 from services.metrics_service import (
+    get_ar_status_breakdown,
+    get_claim_status_breakdown,
+    get_denial_reason_breakdown,
+    get_filter_options,
     get_insurance_breakdown,
+    get_paid_claims_count,
     get_rcm_summary_metrics,
     get_recent_claims,
+    get_weekly_trends,
 )
 from services.query_service import execute_safe_query
 
 app = FastAPI(
     title="ZestClaims AI API",
     description="Local Healthcare RCM Analytics & Text-to-SQL Backend API",
-    version="1.0.0",
+    version="1.1.0",
 )
-
-_cors_origins = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
-    ).split(",")
-    if origin.strip()
-]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class DashboardFilters:
+    """Shared query parameter parser for filtered RCM dashboard endpoints."""
+
+    def __init__(
+        self,
+        insurance_types: Optional[List[str]] = Query(default=None),
+        claim_statuses: Optional[List[str]] = Query(default=None),
+        start_date: Optional[str] = Query(default=None),
+        end_date: Optional[str] = Query(default=None),
+    ) -> None:
+        self.insurance_types = insurance_types or None
+        self.claim_statuses = claim_statuses or None
+        self.start_date = start_date or None
+        self.end_date = end_date or None
+
+    def as_kwargs(self) -> Dict[str, Any]:
+        return {
+            "insurance_types": self.insurance_types,
+            "claim_statuses": self.claim_statuses,
+            "start_date": self.start_date,
+            "end_date": self.end_date,
+        }
 
 
 class ChatRequest(BaseModel):
@@ -76,14 +102,23 @@ def health_check() -> Dict[str, Any]:
     }
 
 
+@app.get("/filters", tags=["Analytics"])
+def filter_options() -> Dict[str, Any]:
+    """Return distinct filter options and date bounds for the RCM dashboard."""
+    return get_filter_options()
+
+
 @app.get("/metrics", tags=["Analytics"])
-def rcm_metrics() -> Dict[str, Any]:
+def rcm_metrics(filters: DashboardFilters = Depends()) -> Dict[str, Any]:
     """Return executive Healthcare RCM KPIs."""
-    metrics = get_rcm_summary_metrics()
+    kwargs = filters.as_kwargs()
+    metrics = get_rcm_summary_metrics(**kwargs)
     if metrics is None:
         raise HTTPException(status_code=503, detail="Unable to load RCM metrics from database.")
+    paid_claims = get_paid_claims_count(**kwargs)
     return {
         "total_claims": metrics.total_claims,
+        "paid_claims": paid_claims,
         "total_billed": metrics.total_billed,
         "total_allowed": metrics.total_allowed,
         "total_paid": metrics.total_paid,
@@ -94,18 +129,54 @@ def rcm_metrics() -> Dict[str, Any]:
     }
 
 
+@app.get("/analytics/weekly-trends", tags=["Analytics"])
+def weekly_trends(filters: DashboardFilters = Depends()) -> List[Dict[str, Any]]:
+    """Return weekly claim volume, paid/denied counts, and billed/paid revenue."""
+    df = get_weekly_trends(**filters.as_kwargs())
+    return df.to_dict(orient="records")
+
+
 @app.get("/analytics/insurance", tags=["Analytics"])
-def insurance_breakdown() -> List[Dict[str, Any]]:
-    """Return claim volume, financials, and denial rate by insurance type."""
-    df = get_insurance_breakdown()
+def insurance_breakdown(filters: DashboardFilters = Depends()) -> List[Dict[str, Any]]:
+    """Return claim volume, financials, collection rate, and denial rate by insurance type."""
+    df = get_insurance_breakdown(**filters.as_kwargs())
+    return df.to_dict(orient="records")
+
+
+@app.get("/analytics/status", tags=["Analytics"])
+def status_breakdown(filters: DashboardFilters = Depends()) -> List[Dict[str, Any]]:
+    """Return claim counts grouped by claim_status."""
+    df = get_claim_status_breakdown(**filters.as_kwargs())
+    return df.to_dict(orient="records")
+
+
+@app.get("/analytics/denials", tags=["Analytics"])
+def denial_breakdown(
+    limit: int = 8,
+    filters: DashboardFilters = Depends(),
+) -> List[Dict[str, Any]]:
+    """Return top denial reason codes by claim count and billed exposure."""
+    safe_limit = max(1, min(limit, config.safety.max_result_rows))
+    df = get_denial_reason_breakdown(limit=safe_limit, **filters.as_kwargs())
+    return df.to_dict(orient="records")
+
+
+@app.get("/analytics/ar", tags=["Analytics"])
+def ar_breakdown(filters: DashboardFilters = Depends()) -> List[Dict[str, Any]]:
+    """Return Accounts Receivable breakdown with follow-up counts and unpaid exposure."""
+    df = get_ar_status_breakdown(**filters.as_kwargs())
     return df.to_dict(orient="records")
 
 
 @app.get("/claims/recent", tags=["Claims"])
-def recent_claims(limit: int = 15) -> List[Dict[str, Any]]:
+def recent_claims(
+    limit: int = 15,
+    search_query: Optional[str] = Query(default=None),
+    filters: DashboardFilters = Depends(),
+) -> List[Dict[str, Any]]:
     """Return recent healthcare claims activity."""
     safe_limit = max(1, min(limit, config.safety.max_result_rows))
-    df = get_recent_claims(limit=safe_limit)
+    df = get_recent_claims(limit=safe_limit, search_query=search_query, **filters.as_kwargs())
     return df.to_dict(orient="records")
 
 
