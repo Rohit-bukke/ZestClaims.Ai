@@ -1,8 +1,9 @@
 # Core configuration
 python-dotenv>=1.0.1
 
-# Local LLM integration (Ollama)
+# Local & Cloud LLM integration (Ollama + Google Gemini)
 ollama>=0.4.0
+google-genai>=1.0.0
 
 # Database & SQL validation (used in Phases 2-7+)
 sqlalchemy>=2.0.30

@@ -194,6 +194,49 @@ ZestClaims.Ai/
 
 ---
 
+## Switching LLM Providers (Local Ollama vs. Google Gemini API)
+
+ZestRCM AI supports two configurable LLM providers via `LLM_PROVIDER`:
+
+- **`ollama` (Default — Local):** Runs completely offline on your machine via `ollama serve`.
+- **`gemini` (Cloud — Google Gen AI SDK):** Uses `google-genai` so deployed apps (such as Vercel) do not require a local Ollama server.
+
+### 1. Get a Gemini API Key
+1. Open [Google AI Studio](https://aistudio.google.com/apikey) and create an API key.
+2. Never commit your `.env` file or paste real API keys into code or documentation.
+
+### 2. Local `.env` Setup for Gemini
+In your local `.env` file:
+```ini
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+DB_BACKEND=sqlite
+```
+
+To switch back to local Ollama anytime:
+```ini
+LLM_PROVIDER=ollama
+OLLAMA_HOST=http://localhost:11434
+OLLAMA_MODEL=LiquidAI/lfm2.5-1.2b-instruct:latest
+```
+
+### 3. Vercel Deployment & SQLite Persistence Note
+Set these Environment Variables in **Vercel → Project Settings → Environment Variables**:
+- `LLM_PROVIDER=gemini`
+- `GEMINI_API_KEY=<your-key>`
+- `GEMINI_MODEL=gemini-2.5-flash`
+- `DB_BACKEND=sqlite` *(or `postgres` for persistent external storage)*
+
+> **Database Persistence Limitation on Vercel:** Vercel serverless functions use an ephemeral/read-only filesystem. `sqlite.db` works for read-only demo queries if bundled, but any runtime writes will not persist across cold starts. Use an external PostgreSQL database (`DB_BACKEND=postgres`) for persistent production storage.
+
+### 4. Troubleshooting Common Gemini Errors
+- **`GEMINI_API_KEY is missing`:** Ensure `GEMINI_API_KEY` is set in `.env` (local) or Vercel Environment Variables (cloud) and restart the server.
+- **`429` / Quota Exceeded:** Check your Google AI Studio quota or switch temporarily to `LLM_PROVIDER=ollama` locally.
+- **Invalid Model Name:** Verify `GEMINI_MODEL` (e.g., `gemini-2.5-flash`).
+
+---
+
 ## Team & Branch Structure
 
 - `main`: Protected integration branch (merged via Pull Requests).

@@ -29,7 +29,7 @@ from services.chatbot_service import ChatbotResponse
 
 def test_health_and_filters_endpoints() -> None:
     """Verify /health and /filters return system telemetry and filter options."""
-    with patch("api.check_ollama_health", return_value=(False, "Ollama offline (test)")):
+    with patch("api.check_llm_health", return_value=(False, "Ollama offline (test)")):
         body = health_check()
         assert body["database"]["ok"] is True
         assert body["backend"] == "sqlite"

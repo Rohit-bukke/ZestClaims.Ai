@@ -13,7 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ai.ollama_client import check_ollama_health
+from ai.llm_provider import check_llm_health, get_active_model_name, get_active_provider
 from ai.sql_validator import validate_sql
 from config import config
 from database.connection import test_connection
@@ -90,14 +90,18 @@ class SqlQueryRequest(BaseModel):
 
 @app.get("/health", tags=["System"])
 def health_check() -> Dict[str, Any]:
-    """Check database and Ollama LLM connectivity."""
+    """Check database and configured LLM provider connectivity."""
     db_ok, db_msg = test_connection()
-    llm_ok, llm_msg = check_ollama_health()
+    llm_ok, llm_msg = check_llm_health()
+    provider = get_active_provider()
+    model_name = get_active_model_name()
     return {
         "status": "ok" if db_ok else "degraded",
         "backend": config.database.backend,
-        "model": config.ollama.model,
+        "provider": provider,
+        "model": model_name,
         "database": {"ok": db_ok, "message": db_msg},
+        "llm": {"ok": llm_ok, "message": llm_msg},
         "ollama": {"ok": llm_ok, "message": llm_msg},
     }
 

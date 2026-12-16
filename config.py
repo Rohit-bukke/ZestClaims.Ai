@@ -21,6 +21,15 @@ class OllamaConfig:
 
 
 @dataclass(frozen=True)
+class GeminiConfig:
+    api_key: str = os.getenv("GEMINI_API_KEY", "")
+    model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    temperature: float = float(os.getenv("GEMINI_TEMPERATURE", "0.1"))
+    timeout_seconds: int = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "30"))
+    max_retries: int = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
+
+
+@dataclass(frozen=True)
 class DatabaseConfig:
     backend: str = os.getenv("DB_BACKEND", "sqlite")
     sqlite_path: str = os.getenv("SQLITE_DB_PATH", "sqlite.db")
@@ -41,7 +50,9 @@ class SafetyConfig:
 
 @dataclass(frozen=True)
 class AppConfig:
+    llm_provider: str = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
     ollama: OllamaConfig = OllamaConfig()
+    gemini: GeminiConfig = GeminiConfig()
     database: DatabaseConfig = DatabaseConfig()
     safety: SafetyConfig = SafetyConfig()
     log_level: str = os.getenv("LOG_LEVEL", "INFO")

@@ -7,7 +7,7 @@ from typing import Optional
 import pandas as pd
 
 from ai.answer_generator import generate_answer
-from ai.ollama_client import OllamaConnectionError
+from ai.llm_provider import LLMProviderError
 from ai.sql_generator import generate_sql, retry_sql_with_error
 from ai.sql_validator import validate_sql
 from services.query_service import execute_safe_query
@@ -40,10 +40,10 @@ def ask_chatbot(question: str, model: Optional[str] = None) -> ChatbotResponse:
             error="Please enter a non-empty question.",
         )
 
-    # 1. Generate SQL using local Ollama
+    # 1. Generate SQL using configured LLM provider
     try:
         generated_sql, _raw = generate_sql(cleaned_question, model=model)
-    except OllamaConnectionError as exc:
+    except LLMProviderError as exc:
         return ChatbotResponse(success=False, question=cleaned_question, error=str(exc))
     except Exception as exc:
         logger.exception("Unexpected error during SQL generation")

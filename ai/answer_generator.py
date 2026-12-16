@@ -5,7 +5,7 @@ import re
 
 import pandas as pd
 
-from ai.ollama_client import generate_chat_response
+from ai.llm_provider import generate_llm_response
 from ai.prompts import ANSWER_SYSTEM_PROMPT, build_answer_user_prompt
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ def generate_answer(
 
     logger.debug("Answer Generation Prompt:\n%s", user_prompt)
     try:
-        raw_answer = generate_chat_response(
+        raw_answer = generate_llm_response(
             system_prompt=ANSWER_SYSTEM_PROMPT,
             user_prompt=user_prompt,
             temperature=0.1,

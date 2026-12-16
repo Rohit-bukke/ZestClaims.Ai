@@ -4,7 +4,7 @@ from typing import Callable, Optional, Tuple
 
 import streamlit as st
 
-from ai.ollama_client import check_ollama_health
+from ai.llm_provider import check_llm_health, get_active_model_name
 from config import config
 from database.connection import test_connection
 from services.chatbot_service import ChatbotResponse
@@ -28,8 +28,8 @@ def _cached_db_health() -> Tuple[bool, str]:
 
 @st.cache_data(ttl=30, show_spinner=False)
 def _cached_llm_health() -> Tuple[bool, str]:
-    """Cache Ollama health check for 30s to avoid blocking UI reruns."""
-    return check_ollama_health()
+    """Cache active LLM health check for 30s to avoid blocking UI reruns."""
+    return check_llm_health()
 
 
 def render_topbar(active_page: str) -> None:
@@ -55,7 +55,7 @@ def render_topbar(active_page: str) -> None:
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     <span class="zc-pill"><span class="{db_dot}"></span>{config.database.backend.upper()}</span>
-                    <span class="zc-pill"><span class="{llm_dot}"></span>{config.ollama.model}</span>
+                    <span class="zc-pill"><span class="{llm_dot}"></span>{get_active_model_name()}</span>
                     <span class="zc-pill">{mode_label}</span>
                 </div>
             </div>

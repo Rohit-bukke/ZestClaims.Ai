@@ -4,7 +4,7 @@ import logging
 import re
 from typing import Tuple
 
-from ai.ollama_client import generate_chat_response
+from ai.llm_provider import generate_llm_response
 from ai.prompts import SQL_SYSTEM_PROMPT, build_sql_user_prompt
 from ai.schema_context import get_schema_context
 
@@ -41,7 +41,7 @@ def generate_sql(question: str, model: str | None = None) -> Tuple[str, str]:
     user_prompt = build_sql_user_prompt(schema_context, question)
 
     logger.debug("SQL Generation User Prompt:\n%s", user_prompt)
-    raw_response = generate_chat_response(
+    raw_response = generate_llm_response(
         system_prompt=SQL_SYSTEM_PROMPT,
         user_prompt=user_prompt,
         model=model,
@@ -67,7 +67,7 @@ def retry_sql_with_error(
         "Fix the query and return ONLY a valid SQLite SELECT query:"
     )
     logger.info("Retrying SQL generation after error: %s", error_message)
-    raw_response = generate_chat_response(
+    raw_response = generate_llm_response(
         system_prompt=SQL_SYSTEM_PROMPT,
         user_prompt=retry_prompt,
         model=model,
